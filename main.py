@@ -90,6 +90,8 @@ font = pygame.font.Font(None, 32)
 player = pygame.FRect(spawn[0] + 5, spawn[1] + 4, 22, 28)
 vel = pygame.Vector2(0, 0)
 on_ground = False
+coyote = 0
+buffer = 0
 ashes = []
 
 running = True
@@ -102,7 +104,10 @@ while running:
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
             running = False
         if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE and on_ground:
-                vel.y = -JUMP
+                buffer = 0.12
+        if event.type == pygame.KEYUP and event.key == pygame.K_SPACE:
+            if vel.y < 0:
+                vel.y *= 0.5
         if event.type == pygame.KEYDOWN and event.key == pygame.K_r:
             die(player, vel, ashes, spikes, spawn)
             lives -= 1
@@ -111,6 +116,12 @@ while running:
             spikes[:] = load_level(LEVEL)[1]
             player.topleft = (spawn[0] + 5, spawn[1] + 4)
             vel.update(0, 0)
+
+    coyote = 0.1 if on_ground else coyote -dt
+    if buffer > 0 and coyote > 0:
+        vel.y = -JUMP
+        buffer = coyote = 0
+    buffer -= dt
 
     keys = pygame.key.get_pressed()
     vel.x = (keys[pygame.K_RIGHT] - keys[pygame.K_LEFT]) * SPEED
