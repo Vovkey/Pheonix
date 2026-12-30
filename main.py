@@ -3,6 +3,7 @@ import pygame
 TILE = 32
 WIDTH, HEIGHT = 25 * TILE, 15 * TILE
 
+LIVES = 5
 SPEED = 220
 GRAVITY = 1400
 JUMP = 560
@@ -16,10 +17,10 @@ LEVEL = [
     "#.......................#",
     "#.......................#",
     "#.......................#",
-    "#.......................#",
+    "#.....................G.#",
     "#...............#########",
     "#.......................#",
-    "#..........####.........#",
+    "#.......................#",
     "#.P.....................#",
     "#........^^.............#",
     "#########################",
@@ -27,16 +28,19 @@ LEVEL = [
 
 def load_level(rows):
     solids, spikes, spawn = [], [], (0, 0)
+    goal = None
     for y, row in enumerate(rows):
         for x, char in enumerate(row):
             rect = pygame.Rect(x * TILE, y * TILE, TILE, TILE)
             if char == "#":
                 solids.append(rect)
+            elif char == "G":
+                goal = rect
             elif char == "^":
                 spikes.append(rect)
             elif char == "P":
                 spawn = rect.topleft
-    return solids, spikes, spawn
+    return solids, spikes, spawn, goal
 
 def move(player, vel, solids, dt):
     player.x += vel.x * dt
@@ -79,7 +83,10 @@ pygame.init()
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
 pygame.display.set_caption("Pheonix")
 clock = pygame.time.Clock()
-solids, spikes, spawn = load_level(LEVEL)
+solids, spikes, spawn, goal = load_level(LEVEL)
+lives = LIVES
+restart = False
+font = pygame.font.Font(None, 32)
 player = pygame.FRect(spawn[0] + 5, spawn[1] + 4, 22, 28)
 vel = pygame.Vector2(0, 0)
 on_ground = False
@@ -98,6 +105,7 @@ while running:
                 vel.y = -JUMP
         if event.type == pygame.KEYDOWN and event.key == pygame.K_r:
             die(player, vel, ashes, spikes, spawn)
+            lives -= 1
         if event.type == pygame.KEYDOWN and event.key == pygame.K_BACKSPACE:
             ashes.clear()
             spikes[:] = load_level(LEVEL)[1]
@@ -108,8 +116,24 @@ while running:
     vel.x = (keys[pygame.K_RIGHT] - keys[pygame.K_LEFT]) * SPEED
     vel.y += GRAVITY * dt
     on_ground = move(player, vel, solids + ashes, dt)
+
     if player.collidelist(spikes) != -1:
         die(player, vel, ashes, spikes, spawn)
+        lives -= 1
+
+    if player.colliderect(goal):
+        print("You reached the flame!")
+        restart = True
+    if lives <= 0:
+        restart = True
+
+    if restart:
+        solids, spikes, spawn, goal = load_level(LEVEL)
+        ashes.clear()
+        lives = LIVES
+        player.topleft = (spawn[0] + 5, spawn[1] + 4)
+        vel.update(0, 0)
+        restart = False
 
     screen.fill((24, 20, 37))
 
@@ -122,6 +146,10 @@ while running:
         pygame.draw.rect(screen, (150, 140, 135), rect)
 
     pygame.draw.rect(screen, (255, 160, 50), player)
+    pygame.draw.rect(screen, (255, 220, 90), goal)
+    text = font.render(f"Lives: {lives}", True, (255, 255, 255))
+    screen.blit(text, (TILE + 8, 8))
+
     pygame.display.flip()
 
 pygame.quit()
