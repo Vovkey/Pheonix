@@ -59,6 +59,20 @@ def move(player, vel, solids, dt):
             vel.y = 0
     return on_ground
 
+def die(player, vel, ashes, spikes, spawn):
+    hit = [s for s in spikes if player.colliderect(s)]
+    if hit:
+        for spike in hit:
+            spikes.remove(spike)
+            ashes.append(pygame.Rect(spike.x, spike.y + TILE // 2, TILE, TILE // 2))
+    else:
+        x = round(player.centerx) - TILE // 2
+        y = round(player.bottom) - TILE // 2
+        ashes.append(pygame.Rect(x, y, TILE, TILE // 2))
+
+    player.topleft = (spawn[0] + 5, spawn[1] + 4)
+    vel.update(0, 0)
+    ashes[:] = [a for a in ashes if not a.colliderect(player)]
 
 
 pygame.init()
@@ -69,6 +83,7 @@ solids, spikes, spawn = load_level(LEVEL)
 player = pygame.FRect(spawn[0] + 5, spawn[1] + 4, 22, 28)
 vel = pygame.Vector2(0, 0)
 on_ground = False
+ashes = []
 
 running = True
 while running:
@@ -77,13 +92,24 @@ while running:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+            running = False
         if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE and on_ground:
                 vel.y = -JUMP
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_r:
+            die(player, vel, ashes, spikes, spawn)
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_BACKSPACE:
+            ashes.clear()
+            spikes[:] = load_level(LEVEL)[1]
+            player.topleft = (spawn[0] + 5, spawn[1] + 4)
+            vel.update(0, 0)
 
     keys = pygame.key.get_pressed()
     vel.x = (keys[pygame.K_RIGHT] - keys[pygame.K_LEFT]) * SPEED
     vel.y += GRAVITY * dt
-    on_ground = move(player, vel, solids, dt)
+    on_ground = move(player, vel, solids + ashes, dt)
+    if player.collidelist(spikes) != -1:
+        die(player, vel, ashes, spikes, spawn)
 
     screen.fill((24, 20, 37))
 
@@ -92,6 +118,8 @@ while running:
     for rect in spikes:
         points = [rect.bottomleft, rect.midtop, rect.bottomright]
         pygame.draw.polygon(screen, (220, 70, 70), points)
+    for rect in ashes:
+        pygame.draw.rect(screen, (150, 140, 135), rect)
 
     pygame.draw.rect(screen, (255, 160, 50), player)
     pygame.display.flip()
