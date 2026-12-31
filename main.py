@@ -168,7 +168,7 @@ clock = pygame.time.Clock()
 solids, spikes, spawn, goal = load_level(LEVEL)
 lives = LIVES
 restart = False
-font = pygame.font.Font(None, 32)
+font = pygame.font.SysFont("dejavusans,liberationsans,notosans", 22, bold=True)
 player = pygame.FRect(spawn[0] + 5, spawn[1] + 4, 22, 28)
 vel = pygame.Vector2(0, 0)
 on_ground = False
@@ -295,7 +295,12 @@ while running:
     if state != "play":
         dim(screen)
     if state == "title":
-        center(screen, big, "PHEONIX", 170 - abs(math.sin(t * 3)) * 30, (255, 150, 50))
+        y = 170 - abs(math.sin(t * 3)) * 12
+        center(screen, big, "PHEONIX", y, (255, 150, 50))
+        left = WIDTH // 2 - big.size("PHEONIX")[0] / 2
+        i_x = left + big.size("PHEON")[0] + big.size("I")[0] / 2
+        draw_flame(screen, i_x, y - 35, 14, t)
+
         if int(t * 2) % 2 == 0:
             center(screen, font, "press ENTER to stat", 270)
     elif state == "pause":
