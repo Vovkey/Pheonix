@@ -161,6 +161,31 @@ def dim(screen):
     shade.fill((0, 0, 0, 150))
     screen.blit(shade, (0, 0))
 
+def make_title_bg():
+    bg = pygame.Surface((WIDTH, HEIGHT))
+    for y in range(HEIGHT):
+        k = y / HEIGHT
+        color = (20 + 110 * k, 14 + 30 * k, 40 + 10 * k)
+        pygame.draw.line(bg, color, (0, y), (WIDTH, y))
+    rng = random.Random(7)
+    for base, color in ((350, (60, 30, 62)), (400, (32, 18, 42))):
+        points = [(0, HEIGHT)]
+        for x in range(0, WIDTH + 1, 80):
+            points.append((x, base + rng.randint(-45, 35)))
+        points.append((WIDTH, HEIGHT))
+        pygame.draw.polygon(bg, color, points)
+    return bg
+
+def draw_title_sky(screen, t):
+    for i in range(50):
+        pos = (i * 137 % WIDTH, i * 89 % 260)
+        glow = 140 + 100 * math.sin(t * 2 + i)
+        pygame.draw.circle(screen, (glow, glow, glow), pos, 1)
+    for i in range(30):
+        y = HEIGHT - (t * (25 + i % 7 * 8) + i * 53) % HEIGHT
+        x = i * 97 % WIDTH + math.sin(t + i) * 15
+        pygame.draw.circle(screen, FIRE[i % 3], (x, y), 1 + i % 3)
+
 pygame.init()
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
 pygame.display.set_caption("Pheonix")
@@ -182,6 +207,7 @@ trans = None
 trans_t = 0
 pending = None
 overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+title_bg = make_title_bg()
 run_time = 0
 win_t = 0
 big = pygame.font.Font(None, 96)
@@ -302,6 +328,10 @@ while running:
         goal_embers(particles, goal)
     update_particles(screen, particles, 0 if state == "pause" else dt)
 
+
+    if state == "title":
+        screen.blit(title_bg, (0, 0))
+        draw_title_sky(screen, t)
     if state != "play":
         dim(screen)
     if state == "title":
