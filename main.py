@@ -218,10 +218,7 @@ while running:
             die(player, vel, ashes, spikes, spawn)
             lives = lose_life(particles, lives)
         if event.type == pygame.KEYDOWN and event.key == pygame.K_BACKSPACE:
-            ashes.clear()
-            spikes[:] = load_level(LEVEL)[1]
-            player.topleft = (spawn[0] + 5, spawn[1] + 4)
-            vel.update(0, 0)
+            restart = True
 
     step = 0 if freeze > 0 or state != "play" else dt
     if state == "play":
@@ -241,7 +238,7 @@ while running:
     if vel.x:
         facing = 1 if vel.x > 0 else -1
     vel.y += GRAVITY * step
-    on_ground = move(player, vel, solids + ashes, dt)
+    on_ground = move(player, vel, solids + ashes, step)
 
     if player.collidelist(spikes) != -1:
         die(player, vel, ashes, spikes, spawn)
@@ -251,10 +248,9 @@ while running:
         freeze, shake = 0.08, 0.25
     last_lives = lives
 
-    if player.colliderect(goal):
-        burst(particles, goal.center, FIRE, 100)
-        burst(particles, goal.center, [(255, 255, 255), (255, 230, 120)], 40)
-        if state == "play" and player.colliderect(goal):
+    if player.colliderect(goal) and (state == "play" and player.colliderect(goal)):
+            burst(particles, goal.center, FIRE, 100)
+            burst(particles, goal.center, [(255, 255, 255), (255, 230, 120)], 40)
             state = "win"
             win_t = 0
     if lives <= 0:
@@ -282,7 +278,8 @@ while running:
 
     t = pygame.time.get_ticks() / 1000
     draw_goal(screen, goal, t)
-    draw_player(screen, player, facing, t)
+    if state != "win":
+        draw_player(screen, player, facing, t)
     if shake > 0:
         shake -= dt
         screen.scroll(random.randint(-5, 5), random.randint(-5, 5))
