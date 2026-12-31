@@ -1,3 +1,5 @@
+import math
+
 import pygame
 
 TILE = 32
@@ -78,6 +80,40 @@ def die(player, vel, ashes, spikes, spawn):
     vel.update(0, 0)
     ashes[:] = [a for a in ashes if not a.colliderect(player)]
 
+def draw_flame(screen, x, y, size, t):
+    sway = math.sin(t * 8 + x) * size * 0.15
+    for s, color in ((size, (255, 110, 30)), (size * 0.55, (255, 220, 80))):
+        points = [(x - s * 0.3, y), (x - s * 0.5, y - s * 0.45),
+            (x + sway, y - s * 1.4),
+            (x + s * 0.5, y - s * 0.45), (x + s * 0.3, y)]
+        pygame.draw.polygon(screen, color, points)
+
+def draw_player(screen, p, f, t):
+    cx, cy = p.center
+    draw_flame(screen, cx - f * 11, p.bottom - 3, 11, t)
+    draw_flame(screen, cx, p.top + 8, 9, t)
+    pygame.draw.ellipse(screen, (240, 90, 40), (p.x, p.y + 4, p.width, p.height - 4))
+    pygame.draw.ellipse(screen, (255, 180, 70), (cx - 6 + f * 2, cy, 12, 12))
+    pygame.draw.circle(screen, (255, 255, 255), (cx + f * 4, cy - 3), 4)
+    pygame.draw.circle(screen, (20, 15, 30), (cx + f * 5, cy - 3), 2)
+    beak = [(cx + f * 9, cy - 2), (cx + f * 16, cy + 1), (cx + f * 9, cy + 4)]
+    pygame.draw.polygon(screen, (255, 210, 60), beak)
+
+def draw_goal(screen, g, t):
+    radius = 21 + 3 * math.sin(t * 4)
+    pygame.draw.circle(screen, (130, 90, 50), g.center, radius, 2)
+    bowl = [(g.left + 3, g.bottom - 12), (g.right - 3, g.bottom - 12), (g.right - 10, g.bottom - 3), (g.left + 10, g.bottom - 3)]
+    pygame.draw.polygon(screen, (200, 160, 70), bowl)
+    draw_flame(screen, g.centerx, g.bottom - 12, 15, t)
+
+def draw_lives(screen, lives, total, t):
+    for i in range(total):
+        x = TILE + 18 + i * 22
+        if i < lives:
+            draw_flame(screen, x, 28, 13, t)
+        else:
+            pygame.draw.circle(screen, (80, 70, 85), (x, 23), 5)
+
 
 pygame.init()
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
@@ -91,6 +127,7 @@ player = pygame.FRect(spawn[0] + 5, spawn[1] + 4, 22, 28)
 vel = pygame.Vector2(0, 0)
 on_ground = False
 coyote = 0
+facing = 1
 buffer = 0
 ashes = []
 
@@ -124,7 +161,9 @@ while running:
     buffer -= dt
 
     keys = pygame.key.get_pressed()
-    vel.x = (keys[pygame.K_RIGHT] - keys[pygame.K_LEFT]) * SPEED
+    vel.x = (keys[pygame.K_d] - keys[pygame.K_a]) * SPEED
+    if vel.x:
+        facing = 1 if vel.x > 0 else -1
     vel.y += GRAVITY * dt
     on_ground = move(player, vel, solids + ashes, dt)
 
@@ -156,10 +195,11 @@ while running:
     for rect in ashes:
         pygame.draw.rect(screen, (150, 140, 135), rect)
 
-    pygame.draw.rect(screen, (255, 160, 50), player)
-    pygame.draw.rect(screen, (255, 220, 90), goal)
-    text = font.render(f"Lives: {lives}", True, (255, 255, 255))
-    screen.blit(text, (TILE + 8, 8))
+
+    t = pygame.time.get_ticks() / 1000
+    draw_goal(screen, goal, t)
+    draw_player(screen, player, facing, t)
+    draw_lives(screen, lives, LIVES, t)
 
     pygame.display.flip()
 
