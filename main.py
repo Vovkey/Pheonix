@@ -1,5 +1,6 @@
 import math
 import random
+
 import pygame
 
 TILE = 32
@@ -9,6 +10,9 @@ LIVES = 5
 SPEED = 220
 GRAVITY = 1400
 JUMP = 560
+
+FIRE = [(255, 110, 30), (255, 180, 60), (255, 230, 120)]
+ASH = [(150, 140, 135), (100, 92, 100)]
 
 LEVEL = [
     "#.......................#",
@@ -164,8 +168,10 @@ facing = 1
 buffer = 0
 ashes = []
 particles = []
-FIRE = [(255, 110, 30), (255, 180, 60), (255, 230, 120)]
-ASH = [(150, 140, 135), (100, 92, 100)]
+shake = 0
+freeze = 0
+last_lives = LIVES
+
 
 running = True
 while running:
@@ -190,6 +196,9 @@ while running:
             player.topleft = (spawn[0] + 5, spawn[1] + 4)
             vel.update(0, 0)
 
+    step = 0 if freeze > 0 else dt
+    freeze -= dt
+
     coyote = 0.1 if on_ground else coyote -dt
     if buffer > 0 and coyote > 0:
         vel.y = -JUMP
@@ -200,12 +209,16 @@ while running:
     vel.x = (keys[pygame.K_d] - keys[pygame.K_a]) * SPEED
     if vel.x:
         facing = 1 if vel.x > 0 else -1
-    vel.y += GRAVITY * dt
+    vel.y += GRAVITY * step
     on_ground = move(player, vel, solids + ashes, dt)
 
     if player.collidelist(spikes) != -1:
         die(player, vel, ashes, spikes, spawn)
         lives = lose_life(particles, lives)
+
+    if lives < last_lives:
+        freeze, shake = 0.08, 0.25
+    last_lives = lives
 
     if player.colliderect(goal):
         print("You reached the flame!")
@@ -237,9 +250,12 @@ while running:
     t = pygame.time.get_ticks() / 1000
     draw_goal(screen, goal, t)
     draw_player(screen, player, facing, t)
+    if shake > 0:
+        shake -= dt
+        screen.scroll(random.randint(-5, 5), random.randint(-5, 5))
     draw_lives(screen, lives, LIVES, t)
 
-    update_particles(screen, particles, dt)
+    update_particles(screen, particles, step)
     goal_embers(particles, goal)
     pygame.display.flip()
 
