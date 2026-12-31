@@ -1,5 +1,5 @@
 import math
-
+import random
 import pygame
 
 TILE = 32
@@ -66,6 +66,7 @@ def move(player, vel, solids, dt):
     return on_ground
 
 def die(player, vel, ashes, spikes, spawn):
+    burst(particles, player.center, ASH + FIRE)
     hit = [s for s in spikes if player.colliderect(s)]
     if hit:
         for spike in hit:
@@ -79,6 +80,7 @@ def die(player, vel, ashes, spikes, spawn):
     player.topleft = (spawn[0] + 5, spawn[1] + 4)
     vel.update(0, 0)
     ashes[:] = [a for a in ashes if not a.colliderect(player)]
+    burst(particles, player.center, FIRE, 40)
 
 def draw_flame(screen, x, y, size, t):
     sway = math.sin(t * 8 + x) * size * 0.15
@@ -114,6 +116,37 @@ def draw_lives(screen, lives, total, t):
         else:
             pygame.draw.circle(screen, (80, 70, 85), (x, 23), 5)
 
+def burst(particles, pos, colors, count=30):
+    for _ in range(count):
+        vel = pygame.Vector2(random.uniform(40, 220), 0)
+        vel.rotate_ip(random.uniform(0, 360))
+        life = random.uniform(0.3, 0.8)
+        particles.append([pygame.Vector2(pos), vel, life, random.choice(colors)])
+
+def lose_life(particles, lives):
+    lives -= 1
+    pos = (TILE + 18 + lives * 22, 23)
+    burst(particles, pos, FIRE, 40)
+    for _ in range(12):
+        vel = pygame.Vector2(random.uniform(-25, 25), random.uniform(-120, -60))
+        particles.append([pygame.Vector2(pos), vel, 1.2, (170, 165, 180)])
+    return lives
+
+def goal_embers(particles, g):
+    if random.random() < 0.3:
+        pos = pygame.Vector2(g.centerx + random.uniform(-9, 9), g.bottom - 18)
+        vel = pygame.Vector2(random.uniform(-20, 20), random.uniform(-130, -80))
+        particles.append([pos, vel, random.uniform(0.4, 0.9), random.choice(FIRE)])
+
+def update_particles(screen, particles, dt):
+    for p in particles:
+        pos, vel = p[0], p[1]
+        vel.y += 300 * dt
+        pos += vel * dt
+        p[2] -= dt
+        if p[2] > 0:
+            pygame.draw.circle(screen, p[3], pos, 1 + p[2] * 5)
+    particles[:] = [p for p in particles if p[2] > 0]
 
 pygame.init()
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
@@ -130,6 +163,9 @@ coyote = 0
 facing = 1
 buffer = 0
 ashes = []
+particles = []
+FIRE = [(255, 110, 30), (255, 180, 60), (255, 230, 120)]
+ASH = [(150, 140, 135), (100, 92, 100)]
 
 running = True
 while running:
@@ -147,7 +183,7 @@ while running:
                 vel.y *= 0.5
         if event.type == pygame.KEYDOWN and event.key == pygame.K_r:
             die(player, vel, ashes, spikes, spawn)
-            lives -= 1
+            lives = lose_life(particles, lives)
         if event.type == pygame.KEYDOWN and event.key == pygame.K_BACKSPACE:
             ashes.clear()
             spikes[:] = load_level(LEVEL)[1]
@@ -169,10 +205,12 @@ while running:
 
     if player.collidelist(spikes) != -1:
         die(player, vel, ashes, spikes, spawn)
-        lives -= 1
+        lives = lose_life(particles, lives)
 
     if player.colliderect(goal):
         print("You reached the flame!")
+        burst(particles, goal.center, FIRE, 100)
+        burst(particles, goal.center, [(255, 255, 255), (255, 230, 120)], 40)
         restart = True
     if lives <= 0:
         restart = True
@@ -201,6 +239,8 @@ while running:
     draw_player(screen, player, facing, t)
     draw_lives(screen, lives, LIVES, t)
 
+    update_particles(screen, particles, dt)
+    goal_embers(particles, goal)
     pygame.display.flip()
 
 pygame.quit()
