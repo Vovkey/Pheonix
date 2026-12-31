@@ -152,6 +152,15 @@ def update_particles(screen, particles, dt):
             pygame.draw.circle(screen, p[3], pos, 1 + p[2] * 5)
     particles[:] = [p for p in particles if p[2] > 0]
 
+def center(screen, font, msg, y, color=(235, 230, 255)):
+    img = font.render(msg, True, color)
+    screen.blit(img, img.get_rect(center=(WIDTH // 2, y)))
+
+def dim(screen):
+    shade = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+    shade.fill((0, 0, 0, 150))
+    screen.blit(shade, (0, 0))
+
 pygame.init()
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
 pygame.display.set_caption("Pheonix")
@@ -168,6 +177,10 @@ facing = 1
 buffer = 0
 ashes = []
 particles = []
+state = "title"
+run_time = 0
+win_t = 0
+big = pygame.font.Font(None, 96)
 shake = 0
 freeze = 0
 last_lives = LIVES
@@ -180,8 +193,22 @@ while running:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
-        if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
-            running = False
+        if event.type == pygame.KEYDOWN:
+            key = event.key
+            if state == "title" and key in (pygame.K_RETURN, pygame.K_SPACE):
+                state = "play"
+            if state == "title" and key == pygame.K_ESCAPE:
+                running = False
+            elif state == "play" and key in (pygame.K_ESCAPE, pygame.K_p):
+                state = "pause"
+            elif state == "pause" and key in (pygame.K_ESCAPE, pygame.K_p):
+                state = "play"
+            elif state == "pause" and key == pygame.K_t:
+                state, restart = "title", True
+            elif state == "win" and key == pygame.K_RETURN and win_t > 0.8:
+                state, restart = "play", True
+        if state != "play":
+            continue
         if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE and on_ground:
                 buffer = 0.12
         if event.type == pygame.KEYUP and event.key == pygame.K_SPACE:
@@ -196,7 +223,11 @@ while running:
             player.topleft = (spawn[0] + 5, spawn[1] + 4)
             vel.update(0, 0)
 
-    step = 0 if freeze > 0 else dt
+    step = 0 if freeze > 0 or state != "play" else dt
+    if state == "play":
+        run_time += dt
+    elif state == "win":
+        win_t += dt
     freeze -= dt
 
     coyote = 0.1 if on_ground else coyote -dt
@@ -221,10 +252,11 @@ while running:
     last_lives = lives
 
     if player.colliderect(goal):
-        print("You reached the flame!")
         burst(particles, goal.center, FIRE, 100)
         burst(particles, goal.center, [(255, 255, 255), (255, 230, 120)], 40)
-        restart = True
+        if state == "play" and player.colliderect(goal):
+            state = "win"
+            win_t = 0
     if lives <= 0:
         restart = True
 
@@ -234,6 +266,7 @@ while running:
         lives = LIVES
         player.topleft = (spawn[0] + 5, spawn[1] + 4)
         vel.update(0, 0)
+        run_time = 0
         restart = False
 
     screen.fill((24, 20, 37))
@@ -255,8 +288,30 @@ while running:
         screen.scroll(random.randint(-5, 5), random.randint(-5, 5))
     draw_lives(screen, lives, LIVES, t)
 
-    update_particles(screen, particles, step)
-    goal_embers(particles, goal)
+    if state != "pause":
+        goal_embers(particles, goal)
+    update_particles(screen, particles, 0 if state == "pause" else dt)
+
+    if state != "play":
+        dim(screen)
+    if state == "title":
+        center(screen, big, "PHEONIX", 170 - abs(math.sin(t * 3)) * 30, (255, 150, 50))
+        if int(t * 2) % 2 == 0:
+            center(screen, font, "press ENTER to stat", 270)
+    elif state == "pause":
+        center(screen, big, "PAUSED", 180)
+        center(screen, font, "ESC: resume      T: title", 270)
+    elif state == "win":
+        center(screen, big, "REBORN!", 140, (255, 220, 90))
+        score = 3 if lives >= 4 else 2 if lives >= 2 else 1
+        for i in range(score):
+            if win_t > 0.4 + i * 0.3:
+                x = WIDTH // 2 + (i - (score - 1) / 2) * 60
+                draw_flame(screen, x, 260, 30, t)
+        center(screen, font, f"{run_time:.1f}s      deaths: {LIVES - lives}", 310)
+        if win_t > 0.8:
+            center(screen, font, "press ENTER to play again", 360)
+
     pygame.display.flip()
 
 pygame.quit()
