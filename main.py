@@ -178,6 +178,10 @@ buffer = 0
 ashes = []
 particles = []
 state = "title"
+trans = None
+trans_t = 0
+pending = None
+overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
 run_time = 0
 win_t = 0
 big = pygame.font.Font(None, 96)
@@ -193,10 +197,10 @@ while running:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
-        if event.type == pygame.KEYDOWN:
+        if event.type == pygame.KEYDOWN and trans is None:
             key = event.key
             if state == "title" and key in (pygame.K_RETURN, pygame.K_SPACE):
-                state = "play"
+                pending, trans, trans_t = "play", "out", 0
             if state == "title" and key == pygame.K_ESCAPE:
                 running = False
             elif state == "play" and key in (pygame.K_ESCAPE, pygame.K_p):
@@ -204,10 +208,10 @@ while running:
             elif state == "pause" and key in (pygame.K_ESCAPE, pygame.K_p):
                 state = "play"
             elif state == "pause" and key == pygame.K_t:
-                state, restart = "title", True
+                pending, trans, trans_t = "title", "out", 0
             elif state == "win" and key == pygame.K_RETURN and win_t > 0.8:
-                state, restart = "play", True
-        if state != "play":
+                pending, trans, trans_t = "play", "out", 0
+        if state != "play" or trans:
             continue
         if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE and on_ground:
                 buffer = 0.12
@@ -220,8 +224,8 @@ while running:
         if event.type == pygame.KEYDOWN and event.key == pygame.K_BACKSPACE:
             restart = True
 
-    step = 0 if freeze > 0 or state != "play" else dt
-    if state == "play":
+    step = 0 if freeze > 0 or state != "play" or trans else dt
+    if state == "play" and not trans:
         run_time += dt
     elif state == "win":
         win_t += dt
@@ -255,6 +259,15 @@ while running:
             win_t = 0
     if lives <= 0:
         restart = True
+
+    if trans:
+        trans_t += dt / 0.35
+        if trans_t >= 1:
+            if trans == "out":
+                state, restart = pending, True
+                trans, trans_t = "in", 0
+            else:
+                trans = None
 
     if restart:
         solids, spikes, spawn, goal = load_level(LEVEL)
@@ -313,6 +326,15 @@ while running:
         center(screen, font, f"{run_time:.1f}s      deaths: {LIVES - lives}", 310)
         if win_t > 0.8:
             center(screen, font, "press ENTER to play again", 360)
+
+    if trans:
+        k = min(trans_t, 1)
+        k = k * k * (3 - 2 * k)
+        max_r = math.hypot(WIDTH, HEIGHT)
+        r = max_r * (1 - k if trans == "out" else k)
+        overlay.fill((10, 8, 20, 255))
+        pygame.draw.circle(overlay, (0, 0, 0, 0), player.center, r)
+        screen.blit(overlay, (0, 0))
 
     pygame.display.flip()
 
