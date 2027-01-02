@@ -1,6 +1,7 @@
 import math
 import random
 from array import array
+
 import pygame
 
 TILE = 32
@@ -51,13 +52,21 @@ POOL = [EMPTY] * 11 + [
     "#########################",
 ]
 
-LEVELS = [LEVEL, PIT, WALL, POOL]
+GUST = [EMPTY] * 3 + ["#........ww.............#"] * 2 + [
+    "#........ww.#...........#"] * 8 + [
+    "#.P......ww.#..^^.....G.#",
+    "#########################",
+    ]
+
+
+LEVELS = [LEVEL, PIT, WALL, POOL, GUST]
 
 HINTS = [
     "A/D: move   SPACE: jump   R: become ash",
     "Your ashes smother spikes",
     "Press R in midair to leave a step",
     "Ash floats",
+    "Ride the wind",
 ]
 
 def load_level(rows):
@@ -76,10 +85,10 @@ def load_level(rows):
                 spawn = rect.topleft
     return solids, spikes, spawn, goal
 
-def load_water(rows):
+def load_water(rows, mark="~"):
     return [pygame.Rect(x * TILE, y * TILE, TILE, TILE)
         for y, row in enumerate(rows)
-        for x, char in enumerate(row) if char == "~"]
+        for x, char in enumerate(row) if char == mark]
 
 def move(player, vel, solids, dt):
     player.x += vel.x * dt
@@ -254,6 +263,7 @@ state = "title"
 level_index = 0
 solids, spikes, spawn, goal = load_level(LEVELS[level_index])
 water = load_water(LEVELS[level_index])
+wind = load_water(LEVELS[level_index], "w")
 player = pygame.FRect(spawn[0] + 5, spawn[1] + 4, 22, 28)
 trans = None
 trans_t = 0
@@ -323,6 +333,8 @@ while running:
     if vel.x:
         facing = 1 if vel.x > 0 else -1
     vel.y += GRAVITY * step
+    if step and player.collidelist(wind) != -1:
+        vel.y = max(vel.y - 3000 * step, -320)
     on_ground = move(player, vel, solids + ashes, step)
 
     if step:
@@ -331,9 +343,15 @@ while running:
                 surface = any(w.collidepoint(ash.center) for w in water)
                 if surface:
                     ash.y -= 2
+
     if state == "play" and not trans and player.collidelist(water) != -1:
         die(player, vel, ashes, spikes, spawn)
         lives = lose_life(particles, lives)
+
+    if step:
+       for ash in ashes:
+          if ash.collidelist(wind) != -1:
+             ash.y -= 2
 
     if player.collidelist(spikes) != -1:
         die(player, vel, ashes, spikes, spawn)
@@ -364,6 +382,7 @@ while running:
     if restart:
         solids, spikes, spawn, goal = load_level(LEVELS[level_index])
         water = load_water(LEVELS[level_index])
+        wind = load_water(LEVELS[level_index], "w")
         ashes.clear()
         lives = LIVES
         player.topleft = (spawn[0] + 5, spawn[1] + 4)
@@ -383,6 +402,11 @@ while running:
         if w.y == 12 * TILE:
             y = w.y + 3 + math.sin(pygame.time.get_ticks() / 250 + w.x) * 2
             pygame.draw.line(screen, (140, 200, 240), (w.x, y), (w.right, y), 2)
+    for w in wind:
+        for i in range(2):
+            x = w.x + 8 + i * 16
+            y = w.bottom - (pygame.time.get_ticks() / 6 + w.x * 3 + i * 17) % TILE
+            pygame.draw.line(screen, (110, 120, 160), (x, y), (x, y - 7), 2)
     for rect in ashes:
         pygame.draw.rect(screen, (150, 140, 135), rect)
 
