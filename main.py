@@ -32,6 +32,20 @@ LEVEL = [
     "#########################",
 ]
 
+EMPTY = "#.......................#"
+
+PIT = [EMPTY] * 13 + [
+    "#.P....^^^^^^^^^^....G..#",
+    "#########################",
+]
+
+WALL = [EMPTY] * 8 + ["#...........#...........#"] * 5 + [
+    "#.P.........#.........G.#",
+    "#########################",
+]
+
+LEVELS = [LEVEL, PIT, WALL]
+
 def load_level(rows):
     solids, spikes, spawn = [], [], (0, 0)
     goal = None
@@ -207,11 +221,9 @@ sounds = {
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
 pygame.display.set_caption("Pheonix")
 clock = pygame.time.Clock()
-solids, spikes, spawn, goal = load_level(LEVEL)
 lives = LIVES
 restart = False
 font = pygame.font.SysFont("dejavusans,liberationsans,notosans", 22, bold=True)
-player = pygame.FRect(spawn[0] + 5, spawn[1] + 4, 22, 28)
 vel = pygame.Vector2(0, 0)
 on_ground = False
 coyote = 0
@@ -220,6 +232,9 @@ buffer = 0
 ashes = []
 particles = []
 state = "title"
+level_index = 0
+solids, spikes, spawn, goal = load_level(LEVELS[level_index])
+player = pygame.FRect(spawn[0] + 5, spawn[1] + 4, 22, 28)
 trans = None
 trans_t = 0
 pending = None
@@ -253,7 +268,9 @@ while running:
             elif state == "pause" and key == pygame.K_t:
                 pending, trans, trans_t = "title", "out", 0
             elif state == "win" and key == pygame.K_RETURN and win_t > 0.8:
-                pending, trans, trans_t = "play", "out", 0
+                level_index = (level_index + 1) % len(LEVELS)
+                pending = "play" if level_index else "title"
+                trans, trans_t = "out", 0
         if state != "play" or trans:
             continue
         if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
@@ -315,7 +332,8 @@ while running:
                 trans = None
 
     if restart:
-        solids, spikes, spawn, goal = load_level(LEVEL)
+        solids, spikes, spawn, goal = load_level(LEVELS[level_index])
+       #player = pygame.FRect(spawn[0] + 5, spawn[1] + 4, 22, 28)
         ashes.clear()
         lives = LIVES
         player.topleft = (spawn[0] + 5, spawn[1] + 4)
@@ -361,7 +379,9 @@ while running:
         draw_flame(screen, i_x, y - 35, 14, t)
 
         if int(t * 2) % 2 == 0:
-            center(screen, font, "press ENTER to stat", 270)
+            last = level_index == len(LEVELS) - 1
+            hint = "all clear! ENTER for title" if last else "ENTER for next level"
+            center(screen, font, hint, 360)
     elif state == "pause":
         center(screen, big, "PAUSED", 180)
         center(screen, font, "ESC: resume      T: title", 270)
@@ -374,7 +394,9 @@ while running:
                 draw_flame(screen, x, 260, 30, t)
         center(screen, font, f"{run_time:.1f}s      deaths: {LIVES - lives}", 310)
         if win_t > 0.8:
-            center(screen, font, "press ENTER to play again", 360)
+            last = level_index == len(LEVELS) - 1
+            hint = "all clear! ENTER for title" if last else "ENTER for next level"
+            center(screen, font, hint, 360)
 
     if trans:
         k = min(trans_t, 1)
