@@ -46,6 +46,12 @@ WALL = [EMPTY] * 8 + ["#...........#...........#"] * 5 + [
 
 LEVELS = [LEVEL, PIT, WALL]
 
+HINTS = [
+    "A/D: move   SPACE: jump   R: become ash",
+    "Your ashes smother spikes",
+    "Press R in midair to leave a step",
+]
+
 def load_level(rows):
     solids, spikes, spawn = [], [], (0, 0)
     goal = None
@@ -366,6 +372,11 @@ while running:
     update_particles(screen, particles, 0 if state == "pause" else dt)
 
 
+    if state != "title":
+        center(screen, font, HINTS[level_index], 70, (180, 170, 200))
+        label = font.render(f"Level {level_index + 1}/{len(LEVELS)}", True, (235, 230, 255))
+        screen.blit(label, label.get_rect(topright=(WIDTH - TILE - 8, 10)))
+
     if state == "title":
         screen.blit(title_bg, (0, 0))
         draw_title_sky(screen, t)
@@ -380,7 +391,7 @@ while running:
 
         if int(t * 2) % 2 == 0:
             last = level_index == len(LEVELS) - 1
-            hint = "all clear! ENTER for title" if last else "ENTER for next level"
+            hint = "all clear! ENTER for title" if last else "ENTER to start"
             center(screen, font, hint, 360)
     elif state == "pause":
         center(screen, big, "PAUSED", 180)
