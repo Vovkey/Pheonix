@@ -1,6 +1,6 @@
 import math
 import random
-
+from array import array
 import pygame
 
 TILE = 32
@@ -70,6 +70,7 @@ def move(player, vel, solids, dt):
     return on_ground
 
 def die(player, vel, ashes, spikes, spawn):
+    sounds["die"].play()
     burst(particles, player.center, ASH + FIRE)
     hit = [s for s in spikes if player.colliderect(s)]
     if hit:
@@ -186,7 +187,23 @@ def draw_title_sky(screen, t):
         x = i * 97 % WIDTH + math.sin(t + i) * 15
         pygame.draw.circle(screen, FIRE[i % 3], (x, y), 1 + i % 3)
 
+def make_sound(f0, f1, duration, volume=0.3, noise=0.0):
+    n = int(44100 * duration)
+    phase, data = 0, array("h")
+    for i in range(n):
+        k = i / n
+        phase += math.tau * (f0 + (f1 - f0) * k) / 44100
+        wave = (1 - noise) * math.sin(phase) + noise * random.uniform(-1, 1)
+        data.append(int(wave * (1 - k) ** 2 * volume * 32767))
+    return pygame.mixer.Sound(buffer=data)
+
+pygame.mixer.pre_init(44100, -16, 1, 512, allowedchanges=0)
 pygame.init()
+sounds = {
+    "jump": make_sound(300, 620, 0.15),
+    "die": make_sound(400, 60, 0.4, noise=0.5),
+    "win": make_sound(440, 1320, 0.8),
+}
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
 pygame.display.set_caption("Pheonix")
 clock = pygame.time.Clock()
@@ -239,7 +256,7 @@ while running:
                 pending, trans, trans_t = "play", "out", 0
         if state != "play" or trans:
             continue
-        if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE and on_ground:
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
                 buffer = 0.12
         if event.type == pygame.KEYUP and event.key == pygame.K_SPACE:
             if vel.y < 0:
@@ -260,6 +277,7 @@ while running:
     coyote = 0.1 if on_ground else coyote -dt
     if buffer > 0 and coyote > 0:
         vel.y = -JUMP
+        sounds["jump"].play()
         buffer = coyote = 0
     buffer -= dt
 
@@ -282,6 +300,7 @@ while running:
             burst(particles, goal.center, FIRE, 100)
             burst(particles, goal.center, [(255, 255, 255), (255, 230, 120)], 40)
             state = "win"
+            sounds["win"].play()
             win_t = 0
     if lives <= 0:
         restart = True
