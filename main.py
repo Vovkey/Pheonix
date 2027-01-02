@@ -44,12 +44,20 @@ WALL = [EMPTY] * 8 + ["#...........#...........#"] * 5 + [
     "#########################",
 ]
 
-LEVELS = [LEVEL, PIT, WALL]
+POOL = [EMPTY] * 11 + [
+    "#.P...................G.#",
+    "######~~~~~~~~~~~~~######",
+    "######~~~~~~~~~~~~~######",
+    "#########################",
+]
+
+LEVELS = [LEVEL, PIT, WALL, POOL]
 
 HINTS = [
     "A/D: move   SPACE: jump   R: become ash",
     "Your ashes smother spikes",
     "Press R in midair to leave a step",
+    "Ash floats",
 ]
 
 def load_level(rows):
@@ -67,6 +75,11 @@ def load_level(rows):
             elif char == "P":
                 spawn = rect.topleft
     return solids, spikes, spawn, goal
+
+def load_water(rows):
+    return [pygame.Rect(x * TILE, y * TILE, TILE, TILE)
+        for y, row in enumerate(rows)
+        for x, char in enumerate(row) if char == "~"]
 
 def move(player, vel, solids, dt):
     player.x += vel.x * dt
@@ -240,6 +253,7 @@ particles = []
 state = "title"
 level_index = 0
 solids, spikes, spawn, goal = load_level(LEVELS[level_index])
+water = load_water(LEVELS[level_index])
 player = pygame.FRect(spawn[0] + 5, spawn[1] + 4, 22, 28)
 trans = None
 trans_t = 0
@@ -311,6 +325,16 @@ while running:
     vel.y += GRAVITY * step
     on_ground = move(player, vel, solids + ashes, step)
 
+    if step:
+        for ash in ashes:
+            if ash.collidelist(water) != -1:
+                surface = any(w.collidepoint(ash.center) for w in water)
+                if surface:
+                    ash.y -= 2
+    if state == "play" and not trans and player.collidelist(water) != -1:
+        die(player, vel, ashes, spikes, spawn)
+        lives = lose_life(particles, lives)
+
     if player.collidelist(spikes) != -1:
         die(player, vel, ashes, spikes, spawn)
         lives = lose_life(particles, lives)
@@ -339,7 +363,7 @@ while running:
 
     if restart:
         solids, spikes, spawn, goal = load_level(LEVELS[level_index])
-       #player = pygame.FRect(spawn[0] + 5, spawn[1] + 4, 22, 28)
+        water = load_water(LEVELS[level_index])
         ashes.clear()
         lives = LIVES
         player.topleft = (spawn[0] + 5, spawn[1] + 4)
@@ -354,6 +378,11 @@ while running:
     for rect in spikes:
         points = [rect.bottomleft, rect.midtop, rect.bottomright]
         pygame.draw.polygon(screen, (220, 70, 70), points)
+    for w in water:
+        pygame.draw.rect(screen, (40, 100, 170), w)
+        if w.y == 12 * TILE:
+            y = w.y + 3 + math.sin(pygame.time.get_ticks() / 250 + w.x) * 2
+            pygame.draw.line(screen, (140, 200, 240), (w.x, y), (w.right, y), 2)
     for rect in ashes:
         pygame.draw.rect(screen, (150, 140, 135), rect)
 
